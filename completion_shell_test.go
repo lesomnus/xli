@@ -154,6 +154,8 @@ func (e shellEnv) run(t *testing.T, shell string, code string, line string, env 
 		cmd = exec.Command("bash", "--norc", "--noprofile", "-c", code)
 	case "fish":
 		cmd = exec.Command("fish", "--no-config", "-c", code)
+	case "zsh":
+		cmd = exec.Command("zsh", "-f", "-c", code)
 	}
 	cmd.Dir = e.dir
 	cmd.Env = append(os.Environ(), "PATH="+e.path, "HOME="+e.dir, "SCRIPT="+e.script, "LINE="+line)
@@ -267,5 +269,36 @@ complete -C"$LINE"
 	}))
 	t.Run("values with spaces, quotes, and colons", x.F(func(x x.X) {
 		x.Equal([]string{"hello world", "it's", "linux:amd64\ta platform", "plain?"}, complete("app say "))
+	}))
+}
+
+// The function is run as zsh's completion system would run it, with the
+// builtins it reports to replaced by ones that print what they are given.
+func TestCompletionZsh(t *testing.T) {
+	e := newShellEnv(t, "zsh")
+	const code = `
+compdef() { : }
+_describe() { print -l -- "${(@P)2}" }
+_files() { : }
+source "$SCRIPT"
+words=(${=LINE})
+[[ $LINE == *' ' ]] && words+=('')
+CURRENT=${#words}
+LBUFFER=$LINE
+_app
+true
+`
+	complete := func(line string) []string {
+		return e.run(t, "zsh", code, line)
+	}
+
+	t.Run("subcommands", x.F(func(x x.X) {
+		x.Equal([]string{"cd:", "completion:print a shell completion script", "deploy:", "echo:", "say:"}, complete("app "))
+	}))
+	t.Run("a line that does not parse writes nothing to the terminal", x.F(func(x x.X) {
+		// The program fails with a usage error on stderr, which zsh would
+		// print into the line being edited.
+		x.Equal([]string{}, complete("app --unknown "))
+		x.Equal([]string{}, complete("app remot "))
 	}))
 }
