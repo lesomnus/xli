@@ -19,9 +19,11 @@ type Info struct {
 	Default    string
 	HasDefault bool
 
-	// Handle calls the argument's handler with no value, for completion: a
-	// value being completed has not been given yet.
-	Handle func(ctx context.Context)
+	// Handle calls the argument's handler: with the value that was parsed,
+	// or with no value for completion, where the value being completed has
+	// not been given yet. An error is the argument's value being refused,
+	// reported as a usage error; in completion it is ignored.
+	Handle func(ctx context.Context) error
 }
 
 // Arg is an argument of a command. The types of this package are Args; a type

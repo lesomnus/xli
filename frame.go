@@ -34,7 +34,7 @@ type frame struct {
 }
 
 func (f *frame) Cmd() xmd.Command {
-	if f == nil {
+	if f == nil || f.c_curr == nil {
 		return nil
 	}
 	return f.c_curr
@@ -93,7 +93,11 @@ func parseFrameAll(cmd *Command, args_rest []string) (*frame, error) {
 			f.c_next.parent = f.c_curr
 		}
 		f_next, err := parseFrame(f.c_next, f.rest)
-		f_next.prev = f
+		if f != root {
+			// root only holds the command to start from; it is not a frame
+			// of the run, and the first frame has none before it.
+			f_next.prev = f
+		}
 		f.next = f_next
 		if err != nil {
 			return root.next, &UsageError{Cmd: f_next.c_curr, Err: err}
@@ -116,6 +120,23 @@ func parseFrame(cmd *Command, args_rest []string) (*frame, error) {
 	if is_opt && len(cmd.Commands) > 0 {
 		panic(fmt.Sprintf("%s: command cannot have optional argument if it has subcommands", cmd.String()))
 	}
+	checkReserved(cmd)
+
+	// The words the command takes as arguments: one for each it declares,
+	// and every word that is left if the last is variadic. What follows "--"
+	// is an arg.Remains's, and it takes no word before it.
+	n_args := len(cmd.Args)
+	is_many := false
+	has_remains := false
+	if n_args > 0 {
+		last := cmd.Args[n_args-1]
+		if _, ok := last.(*arg.Remains); ok {
+			has_remains = true
+			n_args--
+		} else {
+			is_many = last.IsMany()
+		}
+	}
 
 	f := &frame{
 		c_curr: cmd,
@@ -130,22 +151,46 @@ func parseFrame(cmd *Command, args_rest []string) (*frame, error) {
 
 		case lex.EndOfCommand:
 			f.rest = []string{}
-			f.remain = args_rest[i:]
+			if has_remains {
+				f.remain = args_rest[i:]
+				return f, nil
+			}
+
+			// The words after "--" are arguments of this command as they
+			// are written: none of them is a flag or a subcommand. An
+			// argument that is missing is reported when they are parsed.
+			for _, w := range args_rest[i+1:] {
+				if !is_many && len(f.args) >= n_args {
+					return f, &ArgError{arg: lex.Arg(w), err: ErrTooManyArgs}
+				}
+				f.args = append(f.args, w)
+			}
 			return f, nil
 
 		case lex.Flag:
-			if len(f.args) > 0 {
-				return f, &FlagError{flag: v, err: ErrFlagAfterArg}
-			}
+			// Help is asked for wherever it is written, after an argument
+			// too.
 			if n := v.Name(); n == "help" || n == "h" || n == "help-all" {
 				f.is_help = true
 				f.help_all = n == "help-all"
 				return f, nil
 			}
+			if len(f.args) > 0 {
+				return f, &FlagError{flag: v, err: ErrFlagAfterArg}
+			}
 
 			var w flg.Flag
 			if v.IsShort() {
-				r, _ := utf8.DecodeRuneInString(v.Name())
+				n := v.Name()
+				r, size := utf8.DecodeRuneInString(n)
+				if size < len(n) {
+					// More than one character after the dash: -vq or -p8080.
+					err := &FlagError{flag: v, err: ErrFlagCombined, hint: `write each flag as a word of its own, and a value as "-f=value"`}
+					if '0' <= r && r <= '9' || r == '.' {
+						err.hint = `a value that starts with "-" is written "--flag=` + v.Raw() + `", or after "--" if it is an argument`
+					}
+					return f, err
+				}
 				w = cmd.Flags.GetByAlias(r)
 			} else {
 				w = cmd.Flags.Get(v.Name())
@@ -153,6 +198,9 @@ func parseFrame(cmd *Command, args_rest []string) (*frame, error) {
 
 			if w == nil {
 				err := &FlagError{flag: v, err: ErrUnknownFlag}
+				if n := v.Name(); v.IsShort() && n != "" && '0' <= n[0] && n[0] <= '9' {
+					err.hint = `a value that starts with "-" is written "--flag=` + v.Raw() + `", or after "--" if it is an argument`
+				}
 				if !v.IsShort() {
 					for _, s := range suggest.Of(v.Name(), flagNames(cmd.Flags)) {
 						err.suggestions = append(err.suggestions, "--"+s)
@@ -178,7 +226,11 @@ func parseFrame(cmd *Command, args_rest []string) (*frame, error) {
 				case lex.EndOfCommand:
 					return f, &FlagError{flag: v, err: ErrNoFlagValue}
 				case lex.Flag:
-					return f, &FlagError{flag: v, err: ErrNoFlagValue}
+					return f, &FlagError{
+						flag: v,
+						err:  ErrNoFlagValue,
+						hint: fmt.Sprintf(`a value that starts with "-" is written "%s=%s"`, v.Raw(), w.Raw()),
+					}
 				case lex.Arg:
 					v = v.WithArg(w)
 				default:
@@ -190,7 +242,7 @@ func parseFrame(cmd *Command, args_rest []string) (*frame, error) {
 			f.flags = append(f.flags, v)
 
 		case lex.Arg:
-			if is_opt || len(f.args) < len(cmd.Args) {
+			if is_many || len(f.args) < n_args {
 				f.args = append(f.args, v.Raw())
 				continue
 			}
@@ -277,10 +329,16 @@ func (f *frame) prepare(ctx context.Context) error {
 			return fmt.Errorf("invalid argument: %q: %w", f.args[i], err)
 		}
 		if h_ := h.Info().Handle; h_ != nil {
-			h_(ctx)
+			if err := h_(ctx); err != nil {
+				return fmt.Errorf("invalid argument: %q: %w", f.args[i], err)
+			}
 		}
 
 		i += n
+	}
+	if i < len(f.args) {
+		// The parsers took fewer words than were given.
+		return &ArgError{arg: lex.Arg(f.args[i]), err: ErrTooManyArgs}
 	}
 	if len(c.Args) > 0 {
 		if h, ok := c.Args[len(c.Args)-1].(*arg.Remains); ok {
@@ -290,7 +348,9 @@ func (f *frame) prepare(ctx context.Context) error {
 					return fmt.Errorf("invalid argument: %q: %w", f.remain, err)
 				}
 				if h_ := h.Info().Handle; h_ != nil {
-					h_(ctx)
+					if err := h_(ctx); err != nil {
+						return fmt.Errorf("invalid argument: %q: %w", f.remain, err)
+					}
 				}
 			} else if !h.IsOptional() {
 				return fmt.Errorf("%w: %q", ErrNeedArgs, h.Info().Name)
@@ -343,6 +403,22 @@ func (f *frame) execute(ctx context.Context) error {
 		}
 		return nil
 	})
+}
+
+// checkReserved panics if cmd declares a flag that can never be given: --help,
+// --help-all and -h are xli's, and are read before the command's own flags.
+// It is a mistake in the program rather than on the command line, as an
+// optional argument beside subcommands is.
+func checkReserved(cmd *Command) {
+	for _, f := range cmd.Flags {
+		info := f.Info()
+		if info.Name == "help" || info.Name == "help-all" {
+			panic(fmt.Sprintf("%s: flag --%s is reserved for help", cmd.String(), info.Name))
+		}
+		if info.Alias == 'h' {
+			panic(fmt.Sprintf("%s: alias -h of flag --%s is reserved for help", cmd.String(), info.Name))
+		}
+	}
 }
 
 // flagNames lists the long names of fs, for suggestions.

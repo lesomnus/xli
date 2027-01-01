@@ -63,24 +63,24 @@ func (a *Base[T, P]) Info() *Info {
 		Synop: a.Synop,
 		Usage: usage,
 
-		Handle: func(ctx context.Context) {
+		Handle: func(ctx context.Context) error {
 			if mode.From(ctx) == mode.Tab {
 				complete(tab.From(ctx), a.Parser)
 			}
 			if a.Handler == nil {
-				return
+				return nil
 			}
 			if mode.From(ctx) == mode.Tab {
 				// Completion: invoke the handler with a zero value so an
 				// OnTab handler can emit suggestions even before a value
 				// has been parsed.
 				var z T
-				a.Handler.Handle(ctx, z)
-				return
+				return a.Handler.Handle(ctx, z)
 			}
 			if a.Value != nil {
-				a.Handler.Handle(ctx, *a.Value)
+				return a.Handler.Handle(ctx, *a.Value)
 			}
+			return nil
 		},
 	}
 	if a.Default != nil {

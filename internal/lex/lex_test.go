@@ -68,14 +68,7 @@ func TestLex(t *testing.T) {
 		_, ok := v.Arg()
 		x.False(ok)
 	}))
-	t.Run("stacked flags", x.F(func(x x.X) {
-		u := lex.Lex("-abc")
-		x.IsType(lex.Flag(""), u)
-
-		v := u.(lex.Flag)
-		x.True(v.IsStacked())
-	}))
-	t.Run("stacked flags with value", x.F(func(x x.X) {
+	t.Run("short with several characters and a value", x.F(func(x x.X) {
 		u := lex.Lex("-foo=bar")
 		x.IsType(lex.Flag(""), u)
 

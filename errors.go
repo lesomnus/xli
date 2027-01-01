@@ -17,7 +17,12 @@ var (
 	// ErrUnknownFlag is a flag the command does not declare. A flag of a
 	// parent or a subcommand is unknown to this one: positions are strict.
 	ErrUnknownFlag = errors.New("unknown flag")
-	// ErrNoFlagValue is a flag that takes a value given none.
+	// ErrFlagCombined is several short flags written as one word, such as
+	// -vq for -v -q, or a short flag with its value attached, such as -p8080
+	// for -p=8080. Neither is read: each flag is a word of its own.
+	ErrFlagCombined = errors.New("short flags cannot be combined")
+	// ErrNoFlagValue is a flag that takes a value given none. A word that
+	// starts with "-" is not taken as the value: it is written --flag=-1.
 	ErrNoFlagValue = errors.New("no value is given")
 	// ErrFlagRequired is a flag declared Required that was not given.
 	ErrFlagRequired = errors.New("required flag not set")
@@ -29,7 +34,8 @@ var (
 	// ErrUnknownCmd is a word that is neither an argument nor the name of a
 	// subcommand.
 	ErrUnknownCmd = errors.New("unknown subcommand")
-	// ErrTooManyArgs is an argument more than the command declares.
+	// ErrTooManyArgs is an argument more than the command declares, before
+	// or after "--".
 	ErrTooManyArgs = errors.New("too many arguments")
 	// ErrNeedArgs is a required argument not given.
 	ErrNeedArgs = errors.New("required argument not given")
@@ -46,12 +52,18 @@ type FlagError struct {
 
 	// suggestions are likely intended flags for an unknown one.
 	suggestions []string
+	// hint says how what was meant is written, in place of suggestions.
+	hint string
 }
 
 // Error is the flag as it was written, what is wrong with it, and what it may
 // have been meant to be.
 func (e *FlagError) Error() string {
-	return fmt.Sprintf("%s: %s%s", e.flag.WithoutArg().Raw(), e.err.Error(), suggest.Hint(e.suggestions))
+	hint := suggest.Hint(e.suggestions)
+	if e.hint != "" {
+		hint = fmt.Sprintf(" (%s)", e.hint)
+	}
+	return fmt.Sprintf("%s: %s%s", e.flag.WithoutArg().Raw(), e.err.Error(), hint)
 }
 
 // Unwrap is what is wrong with the flag, such as [ErrUnknownFlag].

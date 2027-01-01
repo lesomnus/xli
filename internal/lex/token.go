@@ -88,10 +88,6 @@ func (f Flag) IsShort() bool {
 	return !strings.HasPrefix(string(f), "--")
 }
 
-func (f Flag) IsStacked() bool {
-	return f.IsShort() && len(string(f)) > 2
-}
-
 func (f Flag) Name() string {
 	i, j := f.indexes()
 	if j < 0 {
@@ -116,51 +112,6 @@ func (f Flag) String() string {
 		return v
 	}
 	return fmt.Sprintf("%s=%q", v[:j-1], v[j:])
-}
-
-// Spread converts stacked flags into individual flags like:
-//
-//	"-bar" -> ["-b", "a", "r"]
-//	"-bar=foo" -> ["-b", "a", "r=foo"]
-//	"-b" -> ["-b"]
-//	"--bar" -> ["--bar"]
-func (f Flag) Spread() []Flag {
-	i, j := f.indexes()
-	if i != 1 {
-		// Long flag (i == 2) or degenerate all-dash flag (i == len): nothing to spread.
-		return []Flag{f}
-	}
-
-	// Index of name end.
-	k := j - 1
-	if k < 0 {
-		k = len(f)
-	}
-
-	v := string(f)
-	n := v[i:k]
-	if len(n) <= 1 {
-		// Single short flag such as "-b" or "-b=foo"; nothing to spread.
-		return []Flag{f}
-	}
-
-	x := i + 1
-	y := k - 1
-
-	//  |-n-|
-	// -abcde=foo
-	//  ^^  ^^^
-	//  ix  ykj
-
-	vs := make([]Flag, len(n))
-	vs[0] = Flag(v[:x])
-	vs[len(n)-1] = Flag(v[y:])
-
-	for ; x < y; x++ {
-		vs[x-i] = Flag(v[x])
-	}
-
-	return vs
 }
 
 func (f Flag) WithArg(a Arg) Flag {

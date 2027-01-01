@@ -214,7 +214,9 @@ Five things are deliberate, and each is a surprise if it is not known:
 - **Positions are strict.** A command's flags and arguments are its own, and its
   flags come before its arguments. In `app --verbose deploy --force web`,
   `--verbose` is `app`'s and `--force` and `web` are `deploy`'s;
-  `app deploy web --force` is `ErrFlagAfterArg`.
+  `app deploy web --force` is `ErrFlagAfterArg`. Each flag is a word of its
+  own: `-vq` and `-p8080` are `ErrFlagCombined`. A value that starts with `-`
+  is written `--offset=-1`, and an argument that does is given after `--`.
 - **A tree is run once.** `Run` writes into the tree: the values it parses, each
   command's parent, and the IO a subcommand inherits. Build the tree once per
   process; a test that runs two command lines builds two trees.

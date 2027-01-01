@@ -140,7 +140,20 @@ unsets it. A flag is treated as value-less when its parser reports `NoValue()`,
 so custom no-value flags are possible (see below).
 
 Short aliases use a single rune: `&flg.Switch{Name: "verbose", Alias: 'v'}`
-enables `-v`.
+enables `-v`. `-h` is help's, as `--help` and `--help-all` are: a flag that
+declares one of them panics when the command is parsed.
+
+Each flag is a word of its own. Short flags are not combined — `-vq` is
+`ErrFlagCombined`, not `-v -q` — and a value is not attached to one: `-p8080` is
+`ErrFlagCombined` too, and is written `-p=8080` or `-p 8080`.
+
+## Values that start with `-`
+
+A word that starts with `-` is a flag, so it is not taken as the value of the
+flag before it: `--offset -1` is `ErrNoFlagValue`. Write the value with `=`:
+`--offset=-1`, `--pattern=-foo`. This is the only way to give a flag such a
+value, a negative number included. (An argument that starts with `-` is given
+after `--`; see [arguments.md](arguments.md).)
 
 ## Repeatable flags
 
