@@ -26,8 +26,8 @@ func WriteMarkdown(w io.Writer, c *Command) error {
 			p.printf("%s\n\n", c.Brief)
 		}
 		p.printf("```\n%s\n```\n\n", usageLine(c))
-		if c.Synop != "" {
-			p.printf("%s\n\n", c.Synop)
+		if lines := exampleLines(c.Synop); len(lines) > 0 {
+			p.printf("%s\n\n", strings.Join(lines, "\n"))
 		}
 
 		if len(c.Args) > 0 {
@@ -81,8 +81,8 @@ func WriteMan(w io.Writer, c *Command, section int) error {
 				p.printf(" \\- %s", roff(c.Brief))
 			}
 			p.printf("\n.SH SYNOPSIS\n%s\n", roff(usageLine(c)))
-			if c.Synop != "" {
-				p.printf(".SH DESCRIPTION\n%s\n", roff(c.Synop))
+			if lines := exampleLines(c.Synop); len(lines) > 0 {
+				p.printf(".SH DESCRIPTION\n%s\n", roff(strings.Join(lines, "\n")))
 			}
 		} else {
 			if !has_commands {
@@ -94,8 +94,8 @@ func WriteMan(w io.Writer, c *Command, section int) error {
 				p.printf("%s\n.PP\n", roff(c.Brief))
 			}
 			p.printf(".B %s\n", roff(usageLine(c)))
-			if c.Synop != "" {
-				p.printf(".PP\n%s\n", roff(c.Synop))
+			if lines := exampleLines(c.Synop); len(lines) > 0 {
+				p.printf(".PP\n%s\n", roff(strings.Join(lines, "\n")))
 			}
 		}
 

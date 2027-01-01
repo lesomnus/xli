@@ -134,3 +134,44 @@ func TestWriteMan(t *testing.T) {
 		x.Contains(b.String(), "\\&.dangerous\n\\&'also\nback\\eslash\n")
 	}))
 }
+
+// A Synop is written as Examples is, and the generated documentation drops
+// the blank lines around it and the indentation its lines share, as the help
+// does. Left in, Markdown reads the indentation as a code block.
+func TestDocgenSynopIsDedented(t *testing.T) {
+	newCmd := func() *xli.Command {
+		return &xli.Command{
+			Name: "app",
+			Synop: `
+				App does many things.
+				  Some of them indented.
+
+				And some after a blank line.
+			`,
+			Commands: xli.Commands{&xli.Command{
+				Name: "deploy",
+				Synop: `
+					Deploy does one thing.
+					And says so twice.
+				`,
+			}},
+		}
+	}
+
+	t.Run("markdown", x.F(func(x x.X) {
+		b := &strings.Builder{}
+		x.NoError(xli.WriteMarkdown(b, newCmd()))
+		out := b.String()
+		x.Contains(out, "```\n\nApp does many things.\n  Some of them indented.\n\nAnd some after a blank line.\n\n")
+		x.Contains(out, "```\n\nDeploy does one thing.\nAnd says so twice.\n\n")
+		x.NotContains(out, "\t")
+	}))
+	t.Run("man", x.F(func(x x.X) {
+		b := &strings.Builder{}
+		x.NoError(xli.WriteMan(b, newCmd(), 1))
+		out := b.String()
+		x.Contains(out, ".SH DESCRIPTION\nApp does many things.\n  Some of them indented.\n\nAnd some after a blank line.\n.SH COMMANDS\n")
+		x.Contains(out, ".PP\nDeploy does one thing.\nAnd says so twice.\n")
+		x.NotContains(out, "\t")
+	}))
+}
