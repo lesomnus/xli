@@ -32,7 +32,7 @@ func (intParserBase[T]) String() string {
 type IntParser struct{ intParserBase[int] }
 
 func (IntParser) Parse(s string) (int, error) {
-	v, err := strconv.ParseInt(s, 10, 64)
+	v, err := strconv.ParseInt(s, 10, strconv.IntSize)
 	return int(v), err
 }
 
@@ -52,7 +52,7 @@ func (Int64Parser) Parse(s string) (int64, error) {
 type UintParser struct{ intParserBase[uint] }
 
 func (UintParser) Parse(s string) (uint, error) {
-	v, err := strconv.ParseUint(s, 10, 64)
+	v, err := strconv.ParseUint(s, 10, strconv.IntSize)
 	return uint(v), err
 }
 
