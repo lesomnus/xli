@@ -11,7 +11,7 @@ ___XLI_PROG__() {
 	# The trigger tag and separator below mirror internal/comp (TagPrefix+"zsh"
 	# and Sep); keep them in sync with that package.
 	local -a lines
-	lines=("${(@f)$(${words[1,CURRENT]:Q} "\$\$xli_completion_zsh" "${curr}" "${lbuf}")}")
+	lines=("${(@f)$(${words[1,CURRENT]:Q} "\$\$xli_completion_zsh" "${curr}" "${lbuf}" 2>/dev/null)}")
 
 	# Each line is one of:
 	#   v<sep><group><sep><entry>   a candidate ("value" or "value:desc")

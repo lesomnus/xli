@@ -33,10 +33,10 @@ jobs:
           cache-dependency-path: ${{ matrix.module }}/go.sum
 
       # The completion tests run the script they generate in the shell it is
-      # for, and skip a shell that is not there. The runner has bash and not
-      # fish, and a test that skips is a test that is green.
+      # for, and skip a shell that is not there. The runner has bash and
+      # neither fish nor zsh, and a test that skips is a test that is green.
       - if: matrix.module == '.'
-        run: sudo apt-get update && sudo apt-get install -y fish
+        run: sudo apt-get update && sudo apt-get install -y fish zsh
 
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
