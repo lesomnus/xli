@@ -249,9 +249,10 @@ unknown flag earlier in it), since completion is designed to emit nothing rather
 than error.
 
 > `Complete` splits the line on whitespace and does not interpret shell quoting
-> or escapes. For a value containing spaces, drive the run through
-> `Harness.Complete` with the words already separated, or test the flag's
-> `OnTab` handler in isolation.
+> or escapes, and `Harness.Complete` takes the same line and splits it the same
+> way. A line in which a word holds a space (`--title "a b" <TAB>`), or one with
+> the cursor inside a word, cannot be completed through `xlitest`. For such a
+> value, test the flag's `OnTab` handler in isolation.
 
 ## Without xlitest
 
