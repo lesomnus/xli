@@ -53,6 +53,11 @@
 // flags: the words after it are the command's arguments as they are written,
 // and no subcommand is looked for among them.
 //
+// The help is colored when it is written to a terminal. NO_COLOR turns that
+// off; FORCE_COLOR or CLICOLOR_FORCE turns it on where the output is not a
+// terminal; and it is off for TERM=dumb, for an AI agent, and, unless it is
+// forced, on Windows.
+//
 // A tree is run once. Run writes into the tree it is given: the values it
 // parses into the flags and arguments, each command's parent, and the IO a
 // subcommand inherits. Build the tree once per process, as a command line is

@@ -34,6 +34,11 @@ func TestMain(m *testing.M) {
 	// well be what runs these tests. They are about the help a person gets;
 	// the ones about an agent's say so themselves.
 	os.Setenv("XLI_AGENT", "0")
+	// And the help is colored when the environment says so, which the tests
+	// that are not about colors do not expect.
+	for _, k := range []string{"NO_COLOR", "FORCE_COLOR", "CLICOLOR_FORCE"} {
+		os.Unsetenv(k)
+	}
 	os.Exit(m.Run())
 }
 

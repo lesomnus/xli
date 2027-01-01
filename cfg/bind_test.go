@@ -155,7 +155,8 @@ func TestBind(t *testing.T) {
 		res := xlitest.Run(x.T, root, "ldap", "serve", "-h")
 		x.NoError(res.Err)
 		x.Contains(res.Stdout, `where to listen (default: ":389") [$APP_LDAP_ADDR]`)
-		x.Contains(res.Stdout, "--base string...   [$APP_LDAP_BASES]")
+		// How wide the column of names is, is the help's to decide.
+		x.Contains(strings.Join(strings.Fields(res.Stdout), " "), "--base string... [$APP_LDAP_BASES]")
 		x.NotContains(res.Stdout, "APP_LDAP_TLS", "a block has no one variable")
 	}))
 	t.Run("help does not load the configuration", x.F(func(x x.X) {

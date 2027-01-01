@@ -96,20 +96,27 @@ func (fs Flags) GetByAlias(c rune) Flag {
 	return nil
 }
 
-// ByCategory is fs grouped by Category, each group in the order its first flag
-// appears.
+// ByCategory is fs grouped by Category: the flags in no category first, then
+// each category in the order its first flag appears.
 func (fs Flags) ByCategory() []Flags {
 	i := map[string]int{}
 	vs := []Flags{}
 	for _, f := range fs {
-		j, ok := i[f.Info().Category]
+		c := f.Info().Category
+		j, ok := i[c]
 		if !ok {
 			j = len(vs)
-			i[f.Info().Category] = j
+			i[c] = j
 			vs = append(vs, Flags{})
 		}
 
 		vs[j] = append(vs[j], f)
+	}
+	if j, ok := i[""]; ok && j > 0 {
+		// Under another category's heading they would read as part of it.
+		none := vs[j]
+		copy(vs[1:j+1], vs[:j])
+		vs[0] = none
 	}
 	return vs
 }

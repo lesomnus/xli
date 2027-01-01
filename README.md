@@ -27,6 +27,9 @@ and context is nested as you go down the tree.
   suggest close matches ("did you mean …?").
 - **Generated help**, **shell completion** (zsh, bash, fish), and **Markdown /
   man page** generation. Commands and flags can be hidden from all three.
+- **Categories** — commands and flags are put under headings of your own, in
+  help and in completion. Help lines its columns up and is colored on a
+  terminal.
 - **Help an AI agent reads in one call** — `--help-all` prints the help of every
   command below as well, and an agent gets it from `--help` when it fits.
 - **Configuration (optional)** — the `cfg` module loads your own struct from a
@@ -183,10 +186,60 @@ token := flg.MustGet[string](cmd, "token") // provided value or default
 A `Required` flag that is absent makes `Run` return `ErrFlagRequired` (help and
 completion are exempt).
 
+### Categories
+
+A command with more than a handful of commands below it is hard to read as one
+list. Put them under a few headings with `WithCategory`; those left without one
+are listed first:
+
+```go
+Commands: xli.Commands{
+	newCmdLogin(),
+	newCmdVersion(),
+}.WithCategory("Catalog",
+	newCmdProduct(),
+	newCmdPrice(),
+).WithCategory("Orders",
+	newCmdOrder(),
+	newCmdRefund(),
+),
+```
+
+```console
+$ shop --help
+Name:
+    shop - run a small shop
+
+Usage:
+    shop [command]
+
+Commands:
+    login     sign in to the shop
+    version   print the version
+
+  Catalog:
+    product   list and edit products
+    price     set the price of a product
+
+  Orders:
+    order     list and inspect orders
+    refund    pay an order back
+
+Options:
+    -h, --help       show help
+        --help-all   show help of every command below too
+```
+
+Shell completion groups them the same way, and `flg.Flags` has a `WithCategory`
+of its own for a command with many flags.
+
 ### Help and completion
 
 `--help` / `-h` render a generated help message (usage line, arguments, flags
 with defaults, subcommands grouped by category, and the command's `Examples`).
+On a terminal it is colored: headings bold, what is typed in cyan, defaults
+dim. `NO_COLOR` turns that off and `FORCE_COLOR` (or `CLICOLOR_FORCE`) on,
+where the output is not a terminal.
 `--help-all` prints it for every command below as well, and so does `--help`
 when an AI agent runs the command and it is not too long (see below).
 

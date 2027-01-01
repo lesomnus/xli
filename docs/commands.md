@@ -163,18 +163,54 @@ app --verbose deploy --force web
 
 - `Get(name)` — find by name or alias.
 - `WithCategory(name, cmds...)` — tag commands with a category.
-- `ByCategory()` — group for help/completion.
+- `ByCategory()` — group for help/completion: the commands in no category
+  first, then each category in the order its first command appears.
+
+A command with more than a handful of commands below it is hard to read as one
+list. Put them under a few headings — it is one call for each:
 
 ```go
 Commands: xli.Commands{
-	newServe(),
-}.WithCategory("debug",
-	newDump(),
-	newTrace(),
+	newCmdLogin(),
+	newCmdVersion(),
+}.WithCategory("Catalog",
+	newCmdProduct(),
+	newCmdPrice(),
+).WithCategory("Orders",
+	newCmdOrder(),
+	newCmdRefund(),
 ),
 ```
 
-Categories become headings in `--help` and groups in shell completion.
+```
+Commands:
+    login     sign in to the shop
+    version   print the version
+
+  Catalog:
+    product   list and edit products
+    price     set the price of a product
+
+  Orders:
+    order     list and inspect orders
+    refund    pay an order back
+```
+
+Categories are headings in `--help` and in the generated documentation, and
+groups in shell completion. A command can also say which it is in itself, with
+its `Category` field — which is what `WithCategory` sets — so a constructor
+shared by several trees may choose its own. Some things that make them read
+well:
+
+- Name a category for what its commands are about (`Catalog`, `Orders`), not
+  for what they are (`Commands`, `Misc`).
+- Leave the few commands everyone starts with in no category: they are listed
+  first, above the headings.
+- Keep a category to a screenful. A category of one command is a sign that it
+  belongs with the uncategorized, or that there are too many categories.
+
+`ExampleCommands_WithCategory` in the package documentation is the example
+above, run.
 
 A command with `Hidden: true` can still be run by name, but it is left out of its
 parent's help, shell completion, and "did you mean" suggestions. This is useful
@@ -214,11 +250,34 @@ cmd.Scan(...)    cmd.Scanf(...)    cmd.Scanln(...)
 
 ## Help
 
-`--help` / `-h` print a generated message: name, usage line, argument and flag
-details (with defaults and `(required)` markers), subcommands grouped by
-category, and examples. `Synop` is shown as a `Description:` section, and
-`Examples` as an `Examples:` section at the end. The template is built in and
-not currently overridable.
+`--help` / `-h` print a generated message: name, usage line, description,
+arguments, subcommands and flags grouped by category (with defaults and
+`(required)` markers), and examples. `Synop` is shown as a `Description:`
+section, and `Examples` as an `Examples:` section at the end. The layout is
+built in and not overridable.
+
+In a list, what the names are is in one column, as wide as the widest name of
+its section; a name wider than 30 characters is a line of its own. `Synop` is
+written as `Examples` is: the blank lines around it and the indentation its
+lines share are dropped. A `Brief` of several lines is indented under its first.
+
+### Colors
+
+The help is colored when it is written to a terminal: headings bold, the names
+of commands, flags and arguments cyan, defaults and comments dim, `(required)`
+yellow. They are of the sixteen colors the terminal's theme sets.
+
+| | |
+| --- | --- |
+| `NO_COLOR` set | never colored ([no-color.org](https://no-color.org)) |
+| `FORCE_COLOR` or `CLICOLOR_FORCE` set, and not `0` | colored whatever the output is — for a pager (`app --help \| less -R`) or a CI that shows colors |
+| `TERM=dumb`, or an AI agent runs the command | not colored |
+| otherwise | colored if the output is a terminal |
+
+Limits: on Windows it is colored only when forced, since a console there reads
+the escapes only once it is told to; and the columns count characters, so a
+name with wide (CJK) characters is not lined up exactly. Errors and what a
+handler prints are not colored by xli.
 
 `Examples` is written as one block. The blank lines around it and the
 indentation its lines share are dropped, so a raw string can be indented with
