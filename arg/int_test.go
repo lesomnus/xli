@@ -1,6 +1,10 @@
 package arg_test
 
 import (
+	"errors"
+	"math"
+	"math/big"
+	"strconv"
 	"testing"
 
 	"github.com/lesomnus/xli/arg"
@@ -100,5 +104,33 @@ func TestIntArgParser(t *testing.T) {
 
 		_, _, err = p.Parse([]string{"notnum"})
 		x.NotNil(err)
+	}))
+}
+
+// int and uint are as wide as the platform makes them, and a value one past
+// what they hold is refused rather than cut down to what fits. On a platform
+// where they are 32 bits wide that value fits 64 bits.
+func TestIntArgOutOfRange(t *testing.T) {
+	t.Run("Int", x.F(func(x x.X) {
+		p := arg.Int{}.Parser
+		v, _, err := p.Parse([]string{strconv.FormatInt(math.MaxInt, 10)})
+		x.NoError(err)
+		x.Equal(math.MaxInt, v)
+
+		_, _, err = p.Parse([]string{strconv.FormatUint(uint64(math.MaxInt)+1, 10)})
+		x.True(errors.Is(err, strconv.ErrRange))
+
+		_, _, err = p.Parse([]string{"-" + strconv.FormatUint(uint64(math.MaxInt)+2, 10)})
+		x.True(errors.Is(err, strconv.ErrRange))
+	}))
+	t.Run("Uint", x.F(func(x x.X) {
+		p := arg.Uint{}.Parser
+		v, _, err := p.Parse([]string{strconv.FormatUint(math.MaxUint, 10)})
+		x.NoError(err)
+		x.Equal(uint(math.MaxUint), v)
+
+		over := new(big.Int).Add(new(big.Int).SetUint64(math.MaxUint), big.NewInt(1))
+		_, _, err = p.Parse([]string{over.String()})
+		x.True(errors.Is(err, strconv.ErrRange))
 	}))
 }
