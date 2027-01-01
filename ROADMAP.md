@@ -189,6 +189,16 @@ tab completion 엔진을 실제로 동작하게 고침.
   - 지도 대신 앱이 `--help-all` 의 출력을 정의하는 훅도 생각했지만 두지 않았다. `--help-all` 은 "전부" 라는 계약이고, 손으로 쓴 요약은 payday 가 생성하는 명령과 어긋나며, roster 의 verb 집합은 리소스마다 다르고(기본 5개, +watch, +update, holder 16개), help 를 바꾸는 훅을 두지 않기로 한 결정(Phase 3)도 있다. 지도는 트리에서 나오니 어긋나지 않는다.
   - 지도가 드러낸 것: shale 에는 `delegation` 이 두 개 있다. 테넌트·클러스터 두 payday 트리를 붙이면서 `delegation` 이 `clusterGroups`·`tenantGroups` 어느 쪽에도 없어 양쪽에 남았고, 두 번째(클러스터 쪽)는 이름으로 닿지 않는다.
   - 이 저장소의 테스트는 `TestMain` 에서 `XLI_AGENT=0` 으로 고정해 누가 돌려도 같다. 다운스트림 회귀(에이전트 환경, `replace`)는 12개 저장소(13개 모듈) 모두 통과. 실패는 모두 환경 탓: shale `TestDemoProducer`(ffmpeg 없음, 전과 같음), khala 와 shale producer·e2e 의 push 테스트(긴 `TMPDIR` 에서 unix 소켓 경로가 108바이트를 넘음 — `TMPDIR=/tmp` 로 통과), payday `authsession` 의 유휴 세션 테스트(병렬 부하에서만 흔들림, 단독으로 통과). help 를 확인하는 다운스트림 테스트(roster `cmd`, shale `cli`, payday apptest `cmd`)는 사람 환경에서도 통과.
+- [x] **조용히 버려지던 입력을 에러로** (2027-01-01, 외부 분석에서 재현한 8건):
+  - 묶은 short 플래그는 지원한 적이 없는데 `-vq` 는 `-v` 만 켜고 `-p8080 9090` 은 `8080` 을 버렸다 → `ErrFlagCombined`. 아무도 부르지 않던 `lex.Flag.Spread`/`IsStacked` 삭제.
+  - optional 인자가 하나라도 있으면 인자 개수 상한이 풀렸다(`app 1 2 3 4`) → 마지막이 variadic 일 때만 무제한, 아니면 `ErrTooManyArgs`. 파서가 받은 것보다 적게 소비해 남은 단어도 같다.
+  - `--` 뒤 단어는 `arg.Remains` 가 없으면 버려졌다 → **`--` 는 플래그의 끝**: 뒤의 단어는 그 명령의 위치 인자로 순서대로 채운다(`app -- -5`). 플래그·서브커맨드로 해석하지 않고, 넘치면 `ErrTooManyArgs`. 마지막 인자가 `Remains` 인 명령은 전과 같이 `--` 뒤 전부가 `Remains` 것이다(`exec -- ls` 가 `ls` 를 POD 로 삼지 않게). `Remains` 는 `--` 앞 단어를 받지 않는다.
+  - `-` 로 시작하는 플래그 값은 `--port=-1` 로만 쓴다(결정). `--port -1` 은 전과 같이 `ErrNoFlagValue` 이고, 에러가 쓰는 법을 말한다.
+  - `arg` 핸들러의 에러가 사라졌다 → `arg.Info.Handle` 이 `error` 를 반환(breaking, 다운스트림은 `Info` 를 쓰지 않음)하고 usage error 로 보고.
+  - 첫 프레임의 `Prev()` 가 nil 이 아닌 더미였고 `frm.HasSeq` 가 거기서 panic → nil.
+  - 인자 뒤의 `--help`/`-h`/`--help-all` 은 `ErrFlagAfterArg` 였다 → help 는 어디에 써도 읽는다.
+  - `help`·`help-all`·alias `h` 를 선언한 플래그는 닿을 수 없었다 → 파싱 때 panic (optional 인자 + 서브커맨드와 같은 프로그램 오류).
+  - 남긴 한계: `--` 뒤에 서브커맨드를 쓸 수 없고, `Remains` 가 있는 명령의 다른 인자는 `-` 로 시작할 수 없다 — 그런 값은 플래그로 선언한다. **다운스트림 12개 회귀는 아직 돌리지 않았다.**
 - [ ] **`v1.0.0` 태그** (릴리즈 시점은 사용자 결정)
 
 ---

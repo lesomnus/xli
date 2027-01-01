@@ -138,9 +138,17 @@ being run", while `OnRunPass` is "running, but a subcommand follows".
 
 - A command owns **only its own** flags and arguments; they may not appear on a
   parent or a child.
-- **Flags must come before arguments** for a given command.
+- **Flags must come before arguments** for a given command. `--help`, `-h` and
+  `--help-all` are the exception: they are read wherever they are written.
 - A token that is not a flag and is not consumed as an argument is treated as a
   subcommand name.
+- **`--` ends the flags.** The words after it are the command's arguments as
+  they are written — `app -- -5` gives `-5` to the argument — and none of them
+  is a flag or a subcommand name, so a command cannot be given an argument
+  after `--` and a subcommand too. One more word than the command declares is
+  `ErrTooManyArgs`, after `--` as before it. If the command's last argument is
+  an `arg.Remains`, everything after `--` is its instead, and no other argument
+  is filled from there.
 
 ```
 app --verbose deploy --force web

@@ -48,7 +48,22 @@ Variadic (collect the rest) types use `arg.Rest[T, P]`:
 | `arg.RestUints` / `arg.RestUint32s` / `arg.RestUint64s` | `[]uint…` |
 
 `arg.Remains` (= `arg.Base[[]string, …]`) collects everything after a literal
-`--` separator.
+`--` separator, and takes no word before it.
+
+## Arguments that start with `-`
+
+A word that starts with `-` is a flag, so `app -5` is an unknown flag rather
+than the argument `-5`. Give it after `--`, which ends the flags: `app -- -5`,
+`rm -- -file`. The words after `--` fill the command's arguments in order, as
+the words before it do.
+
+Two limits follow, and a value that needs neither is declared as a flag
+(`--offset=-5`):
+
+- No subcommand is looked for after `--`, so a command cannot take such an
+  argument and go on to a subcommand.
+- A command whose last argument is an `arg.Remains` gives everything after `--`
+  to it, so its other arguments cannot start with `-`.
 
 ## Required, optional, variadic
 
@@ -61,6 +76,10 @@ Args: arg.Args{
 ```
 
 - A required argument that is missing makes `Run` return `ErrNeedArgs`.
+- A word more than the command declares makes it return `ErrTooManyArgs`; only
+  a variadic argument takes every word that is left.
+- An argument's handler that returns an error refuses the value: `Run` returns
+  it as a usage error, as it does a flag handler's.
 - Optional arguments may be omitted.
 - A `Rest`/`Remains` argument is always optional and must be last.
 

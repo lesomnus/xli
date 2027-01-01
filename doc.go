@@ -47,6 +47,12 @@
 // --force and web are deploy's; `app deploy web --force` is [ErrFlagAfterArg].
 // It is what keeps a deep tree unambiguous.
 //
+// Each flag is a word of its own: -vq and -p8080 are [ErrFlagCombined]. A word
+// that starts with "-" is a flag, so a flag's value that does is written
+// --offset=-1, and an argument that does is given after "--", which ends the
+// flags: the words after it are the command's arguments as they are written,
+// and no subcommand is looked for among them.
+//
 // A tree is run once. Run writes into the tree it is given: the values it
 // parses into the flags and arguments, each command's parent, and the IO a
 // subcommand inherits. Build the tree once per process, as a command line is
