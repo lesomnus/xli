@@ -2,14 +2,12 @@ package xli
 
 import (
 	"context"
-	_ "embed"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"slices"
 	"strings"
-	"text/template"
 	"unicode/utf8"
 
 	"github.com/lesomnus/xli/arg"
@@ -443,21 +441,6 @@ func (c *Command) runCompletion(ctx context.Context, args []string) error {
 	return nil
 }
 
-// helpText is the help template. It is not exported: the help is xli's, and
-// there is no hook to replace it (ROADMAP, Phase 3).
-//
-//go:embed help.go.tpl
-var helpText string
-
-// defaultHelpTemplate is parsed once at startup; the embedded template is a
-// compile-time constant, so a parse failure is a programmer error.
-var defaultHelpTemplate = template.Must(template.New("help").Funcs(helpFuncs).Parse(helpText))
-
-var helpFuncs = template.FuncMap{
-	"usage":    usageLine,
-	"examples": helpExamples,
-}
-
 // usageLine renders the synopsis line of c, e.g. "app deploy [options] <TARGET>".
 // Ancestors contribute their name and arguments; options are placed before the
 // arguments of c because flags must precede arguments.
@@ -527,14 +510,6 @@ func exampleLines(s string) []string {
 	return lines
 }
 
-// PrintHelp writes the command's help to w: its usage line, its description,
-// its arguments and flags, the commands below it by category, and its
-// examples. The help is xli's; there is no template to replace it with
-// (ROADMAP, Phase 3).
-func (c *Command) PrintHelp(w io.Writer) error {
-	return defaultHelpTemplate.Execute(w, c)
-}
-
 // printHelpAll writes the help of c and then that of every visible command
 // below it, depth first and in the order c's help lists them, each after a
 // rule. It is what --help-all prints. Each command is linked to its parent on
@@ -586,8 +561,9 @@ func (cs Commands) Get(name string) *Command {
 	return nil
 }
 
-// ByCategory is cs grouped by Category, each group in the order its first
-// command appears.
+// ByCategory is cs grouped by Category: the commands in no category first,
+// then each category in the order its first command appears. It is the order
+// help, completion and the generated documentation list them in.
 func (cs Commands) ByCategory() []Commands {
 	i := map[string]int{}
 	vs := []Commands{}
@@ -601,10 +577,27 @@ func (cs Commands) ByCategory() []Commands {
 
 		vs[j] = append(vs[j], c)
 	}
+	if j, ok := i[""]; ok && j > 0 {
+		// Under another category's heading they would read as part of it.
+		none := vs[j]
+		copy(vs[1:j+1], vs[:j])
+		vs[0] = none
+	}
 	return vs
 }
 
-// WithCategory is cs with vs appended, each put in the category name.
+// WithCategory is cs with vs appended, each put in the category name. A
+// command with many below it reads better with them under a few headings:
+//
+//	Commands: xli.Commands{
+//		newCmdInit(),
+//	}.WithCategory("Work on the current change",
+//		newCmdAdd(),
+//		newCmdCommit(),
+//	).WithCategory("Collaborate",
+//		newCmdFetch(),
+//		newCmdPush(),
+//	),
 func (cs Commands) WithCategory(name string, vs ...*Command) Commands {
 	for _, v := range vs {
 		v.Category = name

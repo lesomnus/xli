@@ -119,7 +119,7 @@ func TestPrintHelp(t *testing.T) {
 		err := c.PrintHelp(b)
 		x.NoError(err)
 		x.Contains(b.String(), "Options:")
-		x.Contains(b.String(), "-h,--help")
+		x.Contains(b.String(), "-h, --help")
 		x.NotContains(b.String(), "[options]")
 	}))
 	t.Run("flag environment variable is shown", x.F(func(x x.X) {
@@ -202,10 +202,10 @@ func TestHelpAll(t *testing.T) {
 		at := -1
 		for _, name := range []string{
 			"app - manage things",
-			"app.deploy - deploy things",
-			"app.status - show status",
-			"app.remote - manage remotes",
-			"app.remote.add - add a remote",
+			"app deploy - deploy things",
+			"app status - show status",
+			"app remote - manage remotes",
+			"app remote add - add a remote",
 		} {
 			i := strings.Index(got.Stdout, "Name:\n    "+name+"\n")
 			x.True(i > at, name)
@@ -226,9 +226,9 @@ func TestHelpAll(t *testing.T) {
 		ran := []string{}
 		got := xlitest.Run(x.T, newHelpAllCmd(&ran), "remote", "--help-all")
 		x.NoError(got.Err)
-		x.True(strings.HasPrefix(got.Stdout, "Name:\n    app.remote - manage remotes\n"))
-		x.Contains(got.Stdout, "Name:\n    app.remote.add - add a remote\n")
-		x.NotContains(got.Stdout, "app.deploy")
+		x.True(strings.HasPrefix(got.Stdout, "Name:\n    app remote - manage remotes\n"))
+		x.Contains(got.Stdout, "Name:\n    app remote add - add a remote\n")
+		x.NotContains(got.Stdout, "app deploy")
 		x.Equal([]string{"app", "remote"}, ran)
 	}))
 	t.Run("of a command with none below is its help", x.F(func(x x.X) {
@@ -241,7 +241,7 @@ func TestHelpAll(t *testing.T) {
 	t.Run("is an option where there are commands below", x.F(func(x x.X) {
 		got := xlitest.Run(x.T, newHelpAllCmd(&[]string{}), "--help")
 		x.NoError(got.Err)
-		x.Contains(got.Stdout, "    -h,--help            show help\n    --help-all           show help of every command below too\n")
+		x.Contains(got.Stdout, "    -h, --help       show help\n        --help-all   show help of every command below too\n")
 
 		got = xlitest.Run(x.T, newHelpAllCmd(&[]string{}), "deploy", "--help")
 		x.NoError(got.Err)
@@ -265,7 +265,7 @@ func TestHelpForAnAgent(t *testing.T) {
 	helpsAll := func(x x.X, args ...string) bool {
 		got := xlitest.Run(x.T, newHelpAllCmd(&[]string{}), args...)
 		x.NoError(got.Err)
-		return strings.Contains(got.Stdout, "Name:\n    app.remote.add - add a remote\n")
+		return strings.Contains(got.Stdout, "Name:\n    app remote add - add a remote\n")
 	}
 
 	t.Run("a person gets the help of the command", x.F(func(x x.X) {
@@ -378,7 +378,7 @@ func TestHelpForAnAgent(t *testing.T) {
 		asAgent(x.T)
 		got := xlitest.Run(x.T, newBigCmd(), "remote", "--help")
 		x.NoError(got.Err)
-		x.Contains(got.Stdout, "Name:\n    app.remote.add - add a remote\n")
+		x.Contains(got.Stdout, "Name:\n    app remote add - add a remote\n")
 		x.NotContains(got.Stdout, "more than an AI agent's")
 	}))
 	t.Run("one command below is one", x.F(func(x x.X) {
@@ -431,8 +431,8 @@ func TestHelpForAnAgent(t *testing.T) {
 		asAgent(x.T)
 		got := xlitest.Run(x.T, newBigCmd(), "--help-all")
 		x.NoError(got.Err)
-		x.Contains(got.Stdout, "Name:\n    app.big - say a lot\n")
-		x.Contains(got.Stdout, "Name:\n    app.remote.add - add a remote\n")
+		x.Contains(got.Stdout, "Name:\n    app big - say a lot\n")
+		x.Contains(got.Stdout, "Name:\n    app remote add - add a remote\n")
 		x.NotContains(got.Stdout, "more than an AI agent's")
 	}))
 }

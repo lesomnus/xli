@@ -199,6 +199,12 @@ tab completion 엔진을 실제로 동작하게 고침.
   - 인자 뒤의 `--help`/`-h`/`--help-all` 은 `ErrFlagAfterArg` 였다 → help 는 어디에 써도 읽는다.
   - `help`·`help-all`·alias `h` 를 선언한 플래그는 닿을 수 없었다 → 파싱 때 panic (optional 인자 + 서브커맨드와 같은 프로그램 오류).
   - 남긴 한계: `--` 뒤에 서브커맨드를 쓸 수 없고, `Remains` 가 있는 명령의 다른 인자는 `-` 로 시작할 수 없다 — 그런 값은 플래그로 선언한다. **다운스트림 12개 회귀는 아직 돌리지 않았다.**
+- [x] **help 가독성 + 색 + 카테고리 장려** (2027-01-01):
+  - help 를 템플릿(`help.go.tpl`)에서 Go 코드(`help.go`)로. 목록의 설명 열은 그 섹션에서 가장 긴 이름에 맞추고(전엔 20칸 고정이라 긴 플래그에서 깨짐), 30자를 넘는 이름은 한 줄을 따로 쓴다. 인자는 Usage 아래에 끼워 넣던 것을 `Arguments:` 섹션으로, 플래그는 `-p, --port int` / `    --name string` 으로 long 이름을 한 열에. 여러 줄 `Synop`·`Brief` 들여쓰기, 카테고리 사이 빈 줄. `Name:` 의 경로는 `app.remote.add` → `app remote add` (Usage·에러와 같게).
+  - `ByCategory`(Commands·Flags): 카테고리 없는 것이 **먼저**. 전엔 선언 순서라 카테고리 뒤에 오면 그 카테고리 것으로 읽혔다. completion·문서 생성·`--help-all` 순서도 같이 바뀐다.
+  - 색: 터미널에 쓸 때만. 제목 bold, 이름 cyan, 기본값·주석 dim, `(required)` yellow (테마를 따르는 16색). `NO_COLOR` 끔, `FORCE_COLOR`/`CLICOLOR_FORCE` 켬, `TERM=dumb`·AI 에이전트는 끔. 터미널 판정은 표준 라이브러리(`ModeCharDevice`)로 — 의존성 추가 없음. 한계: Windows 는 강제할 때만, 열 맞춤은 글자 수 기준(CJK 폭 미반영).
+  - 카테고리 장려: README 에 절, `docs/commands.md` 에 쓰는 법과 이름 짓는 요령, 실행되는 godoc 예제(`ExampleCommands_WithCategory`, `ExampleCommand_PrintHelp`). 유틸리티는 `WithCategory` 그대로 — 바꾼 것은 위의 순서뿐.
+  - **help 문자열이 바뀌었다.** help 를 글자 그대로 확인하는 다운스트림 테스트(roster `cmd`, shale `cli`, payday apptest `cmd`)는 고쳐야 할 수 있다 — 회귀는 아직 돌리지 않았다.
 - [ ] **`v1.0.0` 태그** (릴리즈 시점은 사용자 결정)
 
 ---
